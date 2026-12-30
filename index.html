@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Receipts — what a charity actually did with the money</title>
+<meta name="description" content="Name a charity before you give. This agent reads up to 15 years of its own IRS filings and reports what it actually did with the money — and refuses to score it on overhead.">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>The <em>Receipts</em></h1>
+    <p class="lede">Charities tell you what they'll do with your money.
+      This reads what they <b>already did</b> with it — off their own tax filings.</p>
+
+    <form class="ask" id="form" autocomplete="off">
+      <label for="who">Charity name</label>
+      <input id="who" name="who" type="text" enterkeyhint="go"
+             placeholder="Feeding America" value="Feeding America">
+      <button id="go" type="submit">Read the filings</button>
+    </form>
+
+    <div class="egs">
+      <button class="eg" type="button">American Red Cross</button>
+      <button class="eg" type="button">St Jude</button>
+      <button class="eg" type="button">food bank</button>
+      <button class="eg" type="button">Wikimedia Foundation</button>
+      <button class="eg" type="button">Cristiano Ronaldo</button>
+    </div>
+  </div>
+
+  <div class="stack-area"><div class="stack" id="stack" aria-hidden="true"></div></div>
+  <p class="stack-cap" id="stack-cap">one sheet for every year they filed</p>
+</header>
+
+<main class="wrap">
+  <section class="agent" id="agent" aria-live="polite"></section>
+  <section class="result" id="result"></section>
+
+  <section class="card">
+    <h2>What I will not tell you</h2>
+    <p class="note" id="overhead"></p>
+  </section>
+
+  <section class="card">
+    <h2>Read this before you use any of it</h2>
+    <p class="note">
+      These are United States charities, and every figure is as the charity itself
+      reported it on its IRS Form 990. Nobody here has audited them.<br><br>
+      <b>Form 990s arrive late.</b> A charity files months after its year ends, and the
+      filing is published later still. The newest year on record is usually one to
+      two years behind today, so nothing on this page describes what a charity is
+      doing right now.<br><br>
+      <b>"Months of assets" is not cash in a drawer.</b> It is everything the charity
+      held at year end — buildings, equipment, and gifts that donors restricted to a
+      particular purpose — divided by one month of its spending. A charity cannot
+      necessarily spend any of it on the thing you are giving for.<br><br>
+      <b>A year where money out beat money in is not a failure.</b> Charities spend
+      down money raised in an earlier year on purpose, especially after a disaster
+      appeal. One year tells you almost nothing; the run of years is why they are all
+      shown.<br><br>
+      This is not advice, and it does not tell you whether a charity is any good at
+      the thing it exists to do. No filing can tell you that.
+    </p>
+  </section>
+
+  <p class="srcs">
+    Figures from IRS Form 990 filings via
+    <a href="https://projects.propublica.org/nonprofits/api/">ProPublica's Nonprofit Explorer</a>.
+    <span id="counts"></span>
+    <br><a href="about.html">How it works, and where it stops</a>
+  </p>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/filings.js"></script>
+<script src="js/agent.js"></script>
+</body>
+</html>

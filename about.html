@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How it works — The Receipts</title>
+<meta name="description" content="Where the filings come from, what the agent does step by step, and the two things it refuses to do.">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap" style="padding-top:64px">
+  <h1 style="font-size:clamp(38px,8vw,68px)">How it works</h1>
+  <p class="lede" style="max-width:26em;margin-left:0;text-align:left">
+    It reads filings and reports them. It does not rate, rank, score or recommend
+    any charity, and it says so when it cannot answer.</p>
+
+  <section class="card">
+    <h2>Where the figures come from</h2>
+    <p class="note">
+      Every US charity that takes donations files an <b>IRS Form 990</b> each year —
+      a public return showing what it took in, what it spent and what it held at
+      year end. ProPublica publishes that data through its Nonprofit Explorer API,
+      and this project collected a set of those filings once and shipped them with
+      the page.<br><br>
+      That is why it works offline and needs no key: the filings are already here.
+      It is also why it is limited to the charities it collected, and says so
+      plainly when you ask for one it does not hold.<br><br>
+      Nothing is audited, by anyone. These are the numbers each charity reported
+      about itself.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>What the agent does, in order</h2>
+    <p class="note">
+      <b>1. Finds the charity.</b> Matches what you typed against the names on file.
+      Charity names are long and repetitive — "American National Red Cross" and
+      "Red Cross Civitans" are different organisations — so when more than one could
+      be meant, it shows them with city and EIN and makes you choose. It does not
+      pick for you.<br><br>
+      <b>2. Opens the filings.</b> Up to fifteen years per charity.<br><br>
+      <b>3. Measures what is measurable.</b> Money in, money out, what was held at
+      year end, how many years covered themselves, and the direction of travel —
+      the last three filed years against the three before them.<br><br>
+      <b>4. Checks how old the newest filing is</b> and puts that on the screen,
+      because a two-year-old filing describes a charity that may have changed.<br><br>
+      <b>5. Reports.</b> Figures as filed, with no verdict attached.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>The two things it refuses</h2>
+    <p class="note">
+      <b>It will not score a charity on overhead.</b> This is the obvious thing to
+      build and it is the wrong thing to build. In 2013 the three largest charity
+      raters — Charity Navigator, GuideStar and the BBB Wise Giving Alliance — wrote
+      jointly to donors asking them to stop using the overhead ratio, because it says
+      nothing about whether the work succeeds and it punishes charities for paying
+      staff, training people and keeping records. There is a test in this project
+      that fails the build if the code ever starts computing that ratio.<br><br>
+      <b>It will not judge.</b> A separate test fails the build if any output ever
+      contains "best", "worst", "recommend", "trustworthy", "efficient", "wasteful",
+      "scam" or "you should donate". A filing cannot support those words, so the
+      code is not allowed to use them.<br><br>
+      It also stops when it has fewer than four filed years for a charity, because a
+      run that short cannot show a direction, and when the charity is not in its
+      records at all.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Things that are easy to misread</h2>
+    <p class="note">
+      <b>A deficit year is not a failure.</b> Charities deliberately spend down money
+      raised earlier, especially after a disaster appeal. That is the job working, not
+      failing. It is shown as a run of years for exactly this reason.<br><br>
+      <b>"Months of assets" is not a cash reserve.</b> It is everything held at year
+      end — buildings, equipment, endowments, and gifts donors restricted to a specific
+      purpose — over one month of spending. Much of it cannot legally be spent on
+      something else.<br><br>
+      <b>Big is not good and small is not bad.</b> Scale is reported because it puts
+      the other figures in proportion, not as a mark out of ten.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>How AI is used, honestly</h2>
+    <p class="note">
+      The agent does real work in steps and shows each one: resolve the name against
+      hundreds of near-identical charity names, open the right filings, compute the
+      measures, check the age of the data, decide whether it has enough to say
+      anything, and report — or stop.<br><br>
+      The interesting part is the stopping. Most of the design effort went into the
+      three places it declines: no overhead ratio, no verdict words, and no trend
+      from fewer than six filed years. Those are enforced by tests rather than by
+      good intentions.<br><br>
+      Everything runs in your browser. Nothing you type is sent anywhere, and it
+      works with the connection off.<br><br>
+      The idea and the code were produced with AI assistance (Claude Code). The
+      filing data was not generated — it was downloaded from ProPublica's Nonprofit
+      Explorer and parsed.
+    </p>
+  </section>
+
+  <p class="srcs"><a href="index.html">Back</a></p>
+</main>
+</body>
+</html>
