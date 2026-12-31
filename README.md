@@ -3,10 +3,13 @@
 Charities tell you what they'll do with your money. This reads what they
 already did with it.
 
-Name a charity before you give. An agent finds it among hundreds of
-near-identical registered names, opens up to fifteen years of its own **IRS Form
+Name a charity before you give. An agent finds it among thousands of
+near-identical registered names, opens up to eighteen years of its own **IRS Form
 990** filings, measures what is actually measurable, says how old the newest
 filing is — and reports the figures without scoring them.
+
+It holds **6,655 US charities** and **87,430 filed years**, 2008 to 2025, across
+all 50 states plus DC and the territories.
 
 ## The thing it refuses to do
 
@@ -40,6 +43,8 @@ spending, with deficit years in gold.
 
 - **Not in its records** — it holds a fixed set of charities and will not
   describe one it has no filings for
+- **The figures failed to load** — it says so and shows nothing, rather than
+  numbers it cannot stand behind
 - **Fewer than four filed years** — too short to show a direction
 - **Fewer than six filed years** — no trend is calculated at all
 - **More than one match** — it shows them with city and EIN and makes you choose
@@ -52,6 +57,12 @@ IRS Form 990 financial data via
 collected once and shipped with the page. The API sends no CORS header, so a
 browser cannot call it live — which is why the data is baked in, and why the
 whole thing works offline with no key and no account.
+
+It ships in two pieces: a 136 KB index that loads with the page so search works
+immediately, and an 810 KB file of figures fetched once in the background and
+cached. Figures are stored to the nearest thousand dollars to keep that download
+down; everything is displayed rounded to thousands, millions or billions, so the
+stored rounding is never visible.
 
 Figures are as each charity reported them about itself. Nothing here is audited.
 US charities only. This is not advice, and no filing can tell you whether a
@@ -68,6 +79,9 @@ Tests:
 ```
 node --test tests/
 ```
+
+27 unit tests, plus 90 headless-browser checks run across two screen sizes. The
+GitHub Actions workflow runs the unit tests before it will deploy.
 
 ## Honest credits
 
