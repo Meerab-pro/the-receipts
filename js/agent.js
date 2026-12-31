@@ -5,21 +5,21 @@
 (function () {
   'use strict';
 
-  const form = document.getElementById('form');
-  const input = document.getElementById('who');
-  const go = document.getElementById('go');
-  const agentEl = document.getElementById('agent');
-  const resultEl = document.getElementById('result');
-  const stackEl = document.getElementById('stack');
-  const capEl = document.getElementById('stack-cap');
+  const $ = id => document.getElementById(id);
+  const form = $('form'), input = $('who'), go = $('go'), suggestEl = $('suggest');
+  const agentEl = $('agent'), resultEl = $('result');
+  const stackEl = $('stack'), capEl = $('stack-cap');
+  const compareCard = $('compare-card'), compareEl = $('compare');
 
-  document.getElementById('overhead').textContent = OVERHEAD_REFUSAL;
+  $('overhead').textContent = OVERHEAD_REFUSAL;
 
   const nOrgs = DATA.organizations.length;
   const nYears = DATA.organizations.reduce((a, o) => a + o.filings.length, 0);
-  document.getElementById('counts').textContent =
-    nOrgs.toLocaleString() + ' charities, ' + nYears.toLocaleString() +
-    ' filed years, collected ' + DATA.source.fetched + '.';
+  const nStates = new Set(DATA.organizations.map(o => o.state).filter(Boolean)).size;
+  $('counts').textContent = nOrgs.toLocaleString() + ' charities, ' +
+    nYears.toLocaleString() + ' filed years, collected ' + DATA.source.fetched + '.';
+  $('holding').textContent = 'Holding ' + nOrgs.toLocaleString() +
+    ' US charities across ' + nStates + ' states.';
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = still ? 0 : 280;
@@ -31,36 +31,78 @@
   const esc = s => String(s).replace(/[&<>"]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  let runId = 0;
+  const SHORT_STATE = o => [o.city, o.state].filter(Boolean).join(', ');
 
-  function step(html, kind) {
-    const d = document.createElement('div');
-    d.className = 'step ' + (kind || 'done');
-    d.innerHTML = '<span class="dot">' + (kind === 'stop' ? BANG : TICK) +
-                  '</span><span>' + html + '</span>';
-    agentEl.appendChild(d);
+  let runId = 0;
+  let current = null;   // the charity on screen, so compare has something to compare to
+
+  // ---------- suggestions, shared by both inputs ----------
+
+  function attachSuggest(inp, list, onPick) {
+    let items = [], active = -1, timer = null;
+
+    function close() {
+      list.hidden = true; list.innerHTML = '';
+      items = []; active = -1;
+      inp.setAttribute('aria-expanded', 'false');
+      inp.removeAttribute('aria-activedescendant');
+    }
+
+    function paint() {
+      list.innerHTML = items.map((o, i) =>
+        '<li role="option" id="' + list.id + '-o' + i + '" class="sg' +
+        (i === active ? ' on' : '') + '" aria-selected="' + (i === active) + '">' +
+        '<b>' + esc(o.name) + '</b><span>' + esc(SHORT_STATE(o)) +
+        ' · ' + o.filings.length + ' filed years</span></li>').join('');
+      list.hidden = !items.length;
+      inp.setAttribute('aria-expanded', String(!!items.length));
+      if (active >= 0) inp.setAttribute('aria-activedescendant', list.id + '-o' + active);
+      else inp.removeAttribute('aria-activedescendant');
+      Array.prototype.forEach.call(list.children, (li, i) => {
+        li.addEventListener('mousedown', e => { e.preventDefault(); onPick(items[i]); close(); });
+      });
+    }
+
+    inp.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const q = inp.value.trim();
+        if (q.length < 2) return close();
+        items = find(DATA, q, 7);
+        active = -1;
+        paint();
+      }, 90);
+    });
+
+    inp.addEventListener('keydown', e => {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, -1); paint(); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); onPick(items[active]); close(); }
+      else if (e.key === 'Escape') { close(); }
+    });
+
+    inp.addEventListener('blur', () => setTimeout(close, 120));
+    return { close };
   }
 
-  // ---- the stack of filings, one sheet per filed year, in real 3D ----
+  const mainSuggest = attachSuggest(input, suggestEl, o => { input.value = o.name; show(o); });
+
+  // ---------- the stack of filings, one sheet per filed year ----------
+
   function drawStack(m) {
     stackEl.innerHTML = '';
-    if (!m || !m.enough) {
-      capEl.textContent = 'one sheet for every year they filed';
-      return;
-    }
+    if (!m || !m.enough) { capEl.textContent = 'one sheet for every year they filed'; return; }
     const rows = m.series.filter(r => r.exp !== null);
     if (!rows.length) return;
     const max = Math.max.apply(null, rows.map(r => r.exp));
     rows.forEach((r, i) => {
       const s = document.createElement('div');
-      // width tracks that year's spending, so a thin sheet is a smaller year
       const scale = max > 0 ? Math.max(0.3, Math.sqrt(r.exp / max)) : 1;
       const w = Math.round(230 * scale), h = Math.round(150 * scale);
       s.className = 'sheet' + (r.rev !== null && r.rev < r.exp ? ' short' : '');
-      s.style.width = w + 'px';
-      s.style.height = h + 'px';
-      s.style.marginLeft = (-w / 2) + 'px';
-      s.style.marginTop = (-h / 2) + 'px';
+      s.style.width = w + 'px'; s.style.height = h + 'px';
+      s.style.marginLeft = (-w / 2) + 'px'; s.style.marginTop = (-h / 2) + 'px';
       s.style.transform = 'translateZ(' + (i * 7) + 'px)';
       stackEl.appendChild(s);
     });
@@ -78,7 +120,6 @@
     return '$' + Math.round(n).toLocaleString();
   }
 
-  // money in against money out, year by year
   function chart(m) {
     const rows = m.series.filter(r => r.rev !== null || r.exp !== null);
     if (rows.length < 2) return '';
@@ -99,20 +140,27 @@
       return d.trim();
     };
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
-      'aria-label="Money in and money out for each filed year">' +
+      'aria-label="Money in and money out for each filed year, ' + rows[0].y +
+      ' to ' + rows[rows.length - 1].y + '">' +
       // money out is drawn wider and underneath, so when the two lines sit on
       // top of each other you can still see that both are there
       '<path d="' + path('exp') + '" fill="none" stroke="#8ea2c8" stroke-width="6" ' +
       'stroke-opacity=".55" stroke-linejoin="round" stroke-linecap="round"/>' +
       '<path d="' + path('rev') + '" fill="none" stroke="#5ad1a0" stroke-width="2.4" ' +
       'stroke-linejoin="round" stroke-linecap="round"/>' +
-      '<text x="' + pad + '" y="' + (H - 3) + '" fill="#93a0ba" font-size="12">' +
-      rows[0].y + '</text>' +
+      '<text x="' + pad + '" y="' + (H - 3) + '" fill="#93a0ba" font-size="12">' + rows[0].y + '</text>' +
       '<text x="' + (W - pad) + '" y="' + (H - 3) + '" fill="#93a0ba" font-size="12" ' +
-      'text-anchor="end">' + rows[rows.length - 1].y + '</text>' +
-      '</svg>' +
+      'text-anchor="end">' + rows[rows.length - 1].y + '</text></svg>' +
       '<p class="legend"><span><i class="in">●</i> money in</span>' +
       '<span><i class="out">●</i> money out</span></p>';
+  }
+
+  function step(html, kind) {
+    const d = document.createElement('div');
+    d.className = 'step ' + (kind || 'done');
+    d.innerHTML = '<span class="dot">' + (kind === 'stop' ? BANG : TICK) +
+                  '</span><span>' + html + '</span>';
+    agentEl.appendChild(d);
   }
 
   function refuse(title, says) {
@@ -120,18 +168,24 @@
       '<p class="big">' + esc(says) + '</p></div>';
   }
 
+  function reset() {
+    agentEl.innerHTML = ''; resultEl.innerHTML = '';
+    compareCard.hidden = true; compareEl.innerHTML = '';
+    go.disabled = true;
+  }
+
+  // ---------- searching by what was typed ----------
+
   async function run(query) {
     const me = ++runId;
-    agentEl.innerHTML = '';
-    resultEl.innerHTML = '';
-    go.disabled = true;
+    reset();
     const alive = () => me === runId;
 
     step('Looking for <b>' + esc(query) + '</b> among ' + nOrgs.toLocaleString() +
          ' charities I hold filings for.');
     await wait(GAP); if (!alive()) return;
 
-    const hits = find(DATA, query, 6);
+    const hits = find(DATA, query, 8);
 
     if (!hits.length) {
       step('<b>Not in my records.</b>', 'stop');
@@ -151,8 +205,9 @@
       resultEl.innerHTML = '<div class="card"><h2>Which one did you mean?</h2>' +
         '<div class="picks">' + hits.map((o, i) =>
           '<button class="pick" type="button" data-i="' + i + '">' + esc(o.name) +
-          '<span>' + esc([o.city, o.state].filter(Boolean).join(', ')) +
-          ' · EIN ' + o.ein + '</span></button>').join('') + '</div></div>';
+          '<span>' + esc(SHORT_STATE(o)) + ' · EIN ' + o.ein +
+          ' · ' + o.filings.length + ' filed years</span></button>').join('') +
+        '</div></div>';
       resultEl.querySelectorAll('.pick').forEach(b => {
         b.addEventListener('click', () => show(hits[+b.dataset.i]));
       });
@@ -162,12 +217,20 @@
     show(hits[0]);
   }
 
-  async function show(o) {
+  // ---------- showing one charity ----------
+
+  async function show(o, skipUrl) {
     const me = ++runId;
     const alive = () => me === runId;
-    agentEl.innerHTML = '';
-    resultEl.innerHTML = '';
-    go.disabled = true;
+    reset();
+    current = o;
+
+    if (!skipUrl) {
+      const u = new URL(location.href);
+      u.searchParams.set('c', o.ein);
+      history.replaceState({ ein: o.ein }, '', u);
+    }
+    document.title = o.name + ' — The Receipts';
 
     step('Opened the filings for <b>' + esc(o.name) + '</b>' +
          (o.state ? ', ' + esc(o.state) : '') + '.');
@@ -190,7 +253,6 @@
 
     step('Read <b>' + m.count + ' filed years</b>, ' + m.firstYear + ' to ' + m.year + '.');
     await wait(GAP); if (!alive()) return;
-
     drawStack(m);
 
     step('Counted the years where money in covered money out: <b>' +
@@ -214,9 +276,13 @@
     resultEl.innerHTML =
       '<div class="card">' +
         '<p class="who">' + esc(o.name) + '</p>' +
-        '<p class="where">' + esc([o.city, o.state].filter(Boolean).join(', ')) +
-        ' · EIN ' + o.ein + ' · last filed for <b>' + m.year + '</b></p>' +
+        '<p class="where">' + esc(SHORT_STATE(o)) + ' · EIN ' + o.ein +
+        ' · last filed for <b>' + m.year + '</b></p>' +
         chart(m) +
+        '<div class="rowbtns">' +
+          '<button class="ghost" type="button" id="copy-link">Copy link to this charity</button>' +
+          '<button class="ghost" type="button" id="open-compare">Compare with another charity</button>' +
+        '</div>' +
       '</div>' +
       '<div class="card"><h2>Off their own Form 990, year ' + m.year + '</h2>' +
         '<dl class="facts">' + facts.map(f =>
@@ -227,15 +293,84 @@
         '<p class="note' + (m.staleYears > 1 ? ' stale' : '') + '">' + esc(fr.says) + '</p>' +
       '</div>';
 
+    $('copy-link').addEventListener('click', e => {
+      const b = e.currentTarget;
+      navigator.clipboard.writeText(location.href).then(
+        () => { b.textContent = 'Link copied'; setTimeout(() => b.textContent = 'Copy link to this charity', 1800); },
+        () => { b.textContent = 'Could not copy — the link is in your address bar'; });
+    });
+    $('open-compare').addEventListener('click', openCompare);
+
     go.disabled = false;
   }
 
-  form.addEventListener('submit', e => { e.preventDefault(); run(input.value); });
-  document.querySelectorAll('.eg').forEach(b => {
-    b.addEventListener('click', () => { input.value = b.textContent.trim(); run(input.value); });
+  // ---------- compare, which still refuses to pick a winner ----------
+
+  function openCompare() {
+    compareCard.hidden = false;
+    compareEl.innerHTML =
+      '<p class="note" style="margin-bottom:14px">Comparing <b>' + esc(current.name) +
+      '</b> with another charity. These are different organisations doing different ' +
+      'things, so the figures sit beside each other — they do not rank anybody.</p>' +
+      '<div class="combo"><label class="vis" for="who2">Second charity name</label>' +
+      '<input id="who2" type="text" placeholder="Start typing a second charity" ' +
+      'role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="suggest2">' +
+      '<ul id="suggest2" class="suggest" role="listbox" aria-label="Matching charities" hidden></ul></div>' +
+      '<div id="side"></div>';
+    const inp2 = $('who2');
+    attachSuggest(inp2, $('suggest2'), o => { inp2.value = o.name; renderCompare(o); });
+    inp2.focus();
+    compareCard.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function renderCompare(other) {
+    const a = measure(current, TODAY), b = measure(other, TODAY);
+    if (!a.enough || !b.enough) {
+      $('side').innerHTML = '<p class="note stale" style="margin-top:16px">One of these has ' +
+        'fewer than ' + MIN_FILINGS + ' filed years, so there is nothing to put side by side.</p>';
+      return;
+    }
+    const fa = plainFacts(a), fb = plainFacts(b);
+    let rows = '';
+    for (let i = 0; i < fa.length; i++) {
+      rows += '<tr><th scope="row">' + esc(fa[i].k) + '</th>' +
+              '<td>' + esc(fa[i].v) + '</td><td>' + esc(fb[i].v) + '</td></tr>';
+    }
+    rows += '<tr><th scope="row">Newest filing</th><td' +
+            (a.staleYears > 1 ? ' class="stale"' : '') + '>' + a.year + '</td><td' +
+            (b.staleYears > 1 ? ' class="stale"' : '') + '>' + b.year + '</td></tr>';
+    $('side').innerHTML =
+      '<table class="side"><thead><tr><th></th>' +
+      '<th scope="col">' + esc(current.name) + '</th>' +
+      '<th scope="col">' + esc(other.name) + '</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table>' +
+      '<p class="note" style="margin-top:16px">Neither column is the winner. A bigger ' +
+      'charity is not a better one, and a charity that spent more than it raised may ' +
+      'have been doing exactly what it promised with money raised the year before.</p>';
+  }
+
+  // ---------- wiring ----------
+
+  form.addEventListener('submit', e => { e.preventDefault(); mainSuggest.close(); run(input.value); });
+  $('egs').addEventListener('click', e => {
+    const b = e.target.closest('.eg');
+    if (!b) return;
+    input.value = b.textContent.trim();
+    run(input.value);
   });
 
-  run(input.value);
+  window.addEventListener('popstate', () => startFromUrl());
+
+  function startFromUrl() {
+    const ein = new URL(location.href).searchParams.get('c');
+    if (ein) {
+      const o = DATA.organizations.find(x => String(x.ein) === String(ein));
+      if (o) { input.value = o.name; show(o, true); return; }
+    }
+    input.value = 'Feeding America';
+    run(input.value);
+  }
+  startFromUrl();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
