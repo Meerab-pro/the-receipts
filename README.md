@@ -54,15 +54,31 @@ spending, with deficit years in gold.
 
 IRS Form 990 financial data via
 [ProPublica's Nonprofit Explorer API](https://projects.propublica.org/nonprofits/api/),
-collected once and shipped with the page. The API sends no CORS header, so a
-browser cannot call it live — which is why the data is baked in, and why the
-whole thing works offline with no key and no account.
+collected once and shipped with the site. The API sends no CORS header, so a
+browser cannot call it live — which is why the data is baked in, and why there
+is no key and no account.
 
-It ships in two pieces: a 136 KB index that loads with the page so search works
-immediately, and an 810 KB file of figures fetched once in the background and
-cached. Figures are stored to the nearest thousand dollars to keep that download
-down; everything is displayed rounded to thousands, millions or billions, so the
+### Built for a slow connection
+
+The first version shipped everything at once. Measured against the real site it
+took **96 seconds** to show a first answer on a 10 KB/s link — 20 s for the index
+and 76 s for the figures. So it was taken apart:
+
+| Piece | Size (gzipped) | When |
+|---|---|---|
+| `js/data.js` — starter index of 420 charities | 11 KB | with the page |
+| `data/index.json` — all 6,655 | 134 KB | background |
+| `data/f/0–31.json` — the figures, in 32 shards | ~26 KB each | one per lookup |
+
+First answer is now about **1 second**, because the two charities the page opens
+by default carry their figures inline. Anything else costs one shard.
+
+Figures are stored to the nearest thousand dollars to keep those files small;
+everything is displayed rounded to thousands, millions or billions, so the
 stored rounding is never visible.
+
+**Offline** covers the app plus every charity you have already opened. The
+service worker caches each shard as it arrives.
 
 Figures are as each charity reported them about itself. Nothing here is audited.
 US charities only. This is not advice, and no filing can tell you whether a
@@ -80,7 +96,7 @@ Tests:
 node --test tests/
 ```
 
-27 unit tests, plus 90 headless-browser checks run across two screen sizes. The
+34 unit tests, plus 90 headless-browser checks run across two screen sizes. The
 GitHub Actions workflow runs the unit tests before it will deploy.
 
 ## Honest credits
