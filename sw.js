@@ -1,8 +1,8 @@
 // Fixed files only, so cache everything and work with no connection.
-const CACHE = 'the-receipts-v1';
+const CACHE = 'the-receipts-v2';
 const FILES = ['./', './index.html', './about.html', './css/style.css',
   './js/data.js', './js/filings.js', './js/agent.js',
-  './icon.svg', './app.webmanifest'];
+  './icon.svg', './app.webmanifest', './og.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

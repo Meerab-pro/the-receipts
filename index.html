@@ -4,10 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Receipts — what a charity actually did with the money</title>
-<meta name="description" content="Name a charity before you give. This agent reads up to 15 years of its own IRS filings and reports what it actually did with the money — and refuses to score it on overhead.">
+<meta name="description" content="Name a charity before you give. This agent reads up to fifteen years of its own IRS Form 990 filings and reports what it actually did with the money — and refuses to score it on overhead.">
 <meta name="theme-color" content="#0b1020">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="app.webmanifest">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Receipts">
+<meta property="og:description" content="Charities tell you what they'll do with your money. This reads what they already did with it — off their own IRS filings.">
+<meta property="og:image" content="https://meerab-pro.github.io/the-receipts/og.png">
+<meta property="og:url" content="https://meerab-pro.github.io/the-receipts/">
+<meta name="twitter:card" content="summary_large_image">
+
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -18,14 +26,20 @@
     <p class="lede">Charities tell you what they'll do with your money.
       This reads what they <b>already did</b> with it — off their own tax filings.</p>
 
-    <form class="ask" id="form" autocomplete="off">
+    <form class="ask" id="form" autocomplete="off" role="search">
       <label for="who">Charity name</label>
-      <input id="who" name="who" type="text" enterkeyhint="go"
-             placeholder="Feeding America" value="Feeding America">
+      <div class="combo">
+        <input id="who" name="who" type="text" enterkeyhint="search"
+               placeholder="Start typing a charity name"
+               role="combobox" aria-expanded="false" aria-autocomplete="list"
+               aria-controls="suggest" aria-describedby="hint">
+        <ul id="suggest" class="suggest" role="listbox" aria-label="Matching charities" hidden></ul>
+      </div>
       <button id="go" type="submit">Read the filings</button>
     </form>
+    <p id="hint" class="hint">Type at least two letters. <span id="holding"></span></p>
 
-    <div class="egs">
+    <div class="egs" id="egs">
       <button class="eg" type="button">American Red Cross</button>
       <button class="eg" type="button">St Jude</button>
       <button class="eg" type="button">food bank</button>
@@ -41,6 +55,11 @@
 <main class="wrap">
   <section class="agent" id="agent" aria-live="polite"></section>
   <section class="result" id="result"></section>
+
+  <section class="card" id="compare-card" hidden>
+    <h2>Side by side</h2>
+    <div id="compare"></div>
+  </section>
 
   <section class="card">
     <h2>What I will not tell you</h2>
