@@ -258,9 +258,22 @@
          (o.state ? ', ' + esc(o.state) : '') + '.');
     await wait(GAP); if (!alive()) return;
 
+    // The figures are one download, once. Say so while it happens, rather than
+    // sitting there looking broken.
+    let waiting = null;
+    if (!o.filings && !filingsData) {
+      waiting = document.createElement('div');
+      waiting.className = 'step wait';
+      waiting.innerHTML = '<span class="dot spin"></span><span>Fetching the figures. ' +
+        'This is <b>one download</b>, the first time only — after that it works offline.</span>';
+      agentEl.appendChild(waiting);
+    }
     let got = false;
     try { got = await ensureFilings(o); } catch (e) { got = false; }
+    if (waiting) waiting.remove();
     if (!alive()) return;
+    if (got) step('Fetched the figures: <b>' + nYears.toLocaleString() +
+                  ' filed years</b>, now held on this device.');
     if (!got) {
       step(filingsFailed
         ? 'Could not fetch the figures. <b>I am not going to describe them from memory.</b>'
