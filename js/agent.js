@@ -13,35 +13,51 @@
 
   $('overhead').textContent = OVERHEAD_REFUSAL;
 
-  const nOrgs = DATA.organizations.length;
+  const nTotal = DATA.totalCharities;
   const nYears = DATA.totalFiledYears;
-  const nStates = new Set(DATA.organizations.map(o => o.state).filter(Boolean)).size;
 
-  // The figures themselves are fetched once, in the background, so that the
-  // page is usable (and searchable) before they arrive.
-  let filingsData = null, filingsPromise = null, filingsFailed = false;
-  function loadFilings() {
-    if (filingsData) return Promise.resolve(filingsData);
-    if (!filingsPromise) {
-      filingsPromise = fetch('data/filings.json')
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(j => { filingsData = j; return j; })
-        .catch(e => { filingsFailed = true; filingsPromise = null; throw e; });
-    }
-    return filingsPromise;
+  function sayCoverage() {
+    const held = DATA.organizations.length;
+    $('counts').textContent = nTotal.toLocaleString() + ' charities, ' +
+      nYears.toLocaleString() + ' filed years, collected ' + DATA.source.fetched + '.';
+    $('holding').textContent = DATA.complete
+      ? 'Searching all ' + nTotal.toLocaleString() + ' US charities on file.'
+      : 'Searching ' + held.toLocaleString() + ' of ' + nTotal.toLocaleString() +
+        ' so far — still loading the rest.';
   }
-  loadFilings().catch(() => {});   // start it now; nobody waits on it yet
+  sayCoverage();
+
+  // The full index arrives in the background. Until it does, search runs over
+  // the starter set that shipped with the page, and the page says so.
+  const indexReady = fetch('data/index.json')
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(j => { const ok = useFullIndex(j.o); if (ok) sayCoverage(); return ok; })
+    .catch(() => false);
+
+  function byEin(ein) {
+    return DATA.organizations.find(x => String(x.ein) === String(ein));
+  }
+
+  // Figures come one shard at a time — about 13 KB, not 845 KB.
+  const shardCache = {}, shardPromise = {};
+  let fetchFailed = false;
+  function loadShard(n) {
+    if (shardCache[n]) return Promise.resolve(shardCache[n]);
+    if (!shardPromise[n]) {
+      shardPromise[n] = fetch('data/f/' + n + '.json')
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(j => { shardCache[n] = j; return j; })
+        .catch(e => { fetchFailed = true; delete shardPromise[n]; throw e; });
+    }
+    return shardPromise[n];
+  }
 
   // Make sure one charity's figures are in place before anything measures them.
   async function ensureFilings(org) {
     if (org.filings) return true;
-    const all = await loadFilings();
-    return !!fillFilings(org, all[String(org.ein)]);
+    const shard = await loadShard(shardFor(org.ein));
+    return !!fillFilings(org, shard[String(org.ein)]);
   }
-  $('counts').textContent = nOrgs.toLocaleString() + ' charities, ' +
-    nYears.toLocaleString() + ' filed years, collected ' + DATA.source.fetched + '.';
-  $('holding').textContent = 'Holding ' + nOrgs.toLocaleString() +
-    ' US charities across ' + nStates + ' states and territories.';
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = still ? 0 : 280;
@@ -203,8 +219,10 @@
     reset();
     const alive = () => me === runId;
 
-    step('Looking for <b>' + esc(query) + '</b> among ' + nOrgs.toLocaleString() +
-         ' charities I hold filings for.');
+    step('Looking for <b>' + esc(query) + '</b> among ' +
+         (DATA.complete ? nTotal.toLocaleString() + ' charities'
+                        : DATA.organizations.length.toLocaleString() + ' charities loaded so far') +
+         ' I hold filings for.');
     await wait(GAP); if (!alive()) return;
 
     const hits = find(DATA, query, 8);
@@ -215,7 +233,7 @@
       step('I will not go and guess at one that sounds similar.', 'stop');
       drawStack(null);
       refuse('No filings here',
-        'I hold filings for ' + nOrgs.toLocaleString() + ' US charities, and this is not ' +
+        'I hold filings for ' + nTotal.toLocaleString() + ' US charities, and this is not ' +
         'one of them. That does not mean it is not real — only that I have nothing ' +
         'filed to show you, so I am not going to describe it.');
       go.disabled = false;
@@ -261,7 +279,7 @@
     // The figures are one download, once. Say so while it happens, rather than
     // sitting there looking broken.
     let waiting = null;
-    if (!o.filings && !filingsData) {
+    if (!o.filings && !shardCache[shardFor(o.ein)]) {
       waiting = document.createElement('div');
       waiting.className = 'step wait';
       waiting.innerHTML = '<span class="dot spin"></span><span>Fetching the figures. ' +
@@ -275,12 +293,12 @@
     if (got) step('Fetched the figures: <b>' + nYears.toLocaleString() +
                   ' filed years</b>, now held on this device.');
     if (!got) {
-      step(filingsFailed
+      step(fetchFailed
         ? 'Could not fetch the figures. <b>I am not going to describe them from memory.</b>'
         : 'I hold this charity in my index but <b>not its figures</b>.', 'stop');
       drawStack(null);
       refuse('Could not read the filings',
-        filingsFailed
+        fetchFailed
           ? 'The file holding the figures did not load. Rather than show you numbers ' +
             'I cannot stand behind, I am showing you nothing. Reload and try again.'
           : 'I know this charity exists but I do not hold its filings, so there is ' +
@@ -423,14 +441,36 @@
 
   window.addEventListener('popstate', () => startFromUrl());
 
-  function startFromUrl() {
+  async function startFromUrl() {
     const ein = new URL(location.href).searchParams.get('c');
-    if (ein) {
-      const o = DATA.organizations.find(x => String(x.ein) === String(ein));
-      if (o) { input.value = o.name; show(o, true); return; }
+    if (!ein) { input.value = 'Feeding America'; run(input.value); return; }
+
+    let o = byEin(ein);
+    if (!o) {
+      // A shared link can point at any of the charities on file, not just the
+      // few that ship with the page. Wait for the full index rather than
+      // quietly showing somebody else.
+      agentEl.innerHTML = '';
+      resultEl.innerHTML = '';
+      go.disabled = true;
+      const waiting = document.createElement('div');
+      waiting.className = 'step wait';
+      waiting.innerHTML = '<span class="dot spin"></span>' +
+        '<span>Looking up the charity in this link…</span>';
+      agentEl.appendChild(waiting);
+      await indexReady;
+      waiting.remove();
+      o = byEin(ein);
     }
-    input.value = 'Feeding America';
-    run(input.value);
+    if (o) { input.value = o.name; show(o, true); return; }
+
+    go.disabled = false;
+    agentEl.innerHTML = '';
+    step('That link points at EIN <b>' + esc(ein) + '</b>.');
+    step('<b>I hold no charity with that number.</b>', 'stop');
+    refuse('No such charity here',
+      'The link you opened names a charity I do not have on file, so there is ' +
+      'nothing for me to show. I am not going to guess at a different one.');
   }
   startFromUrl();
 
