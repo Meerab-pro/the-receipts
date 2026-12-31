@@ -119,3 +119,54 @@ dl.facts dt:last-of-type,dl.facts dd:last-of-type{border-bottom:none}
   dl.facts{grid-template-columns:1fr auto}
   dl.facts dt{font-size:14.5px;padding-right:10px}
 }
+
+/* ---------- search suggestions ---------- */
+.combo{position:relative;flex:1 1 320px;min-width:0}
+.combo #who{width:100%}
+.vis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.suggest{
+  position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:30;
+  margin:0;padding:6px;list-style:none;text-align:left;
+  background:var(--card);border:1px solid var(--line);border-radius:15px;
+  box-shadow:0 18px 44px rgba(0,0,0,.55);max-height:330px;overflow-y:auto;
+}
+.sg{padding:11px 13px;border-radius:10px;cursor:pointer;line-height:1.3}
+.sg b{display:block;font-weight:600;font-size:16px;color:var(--fg)}
+.sg span{display:block;color:var(--dim);font-size:13.5px;margin-top:2px}
+.sg.on,.sg:hover{background:var(--muted)}
+.sg.on b{color:var(--accent)}
+.hint{margin:14px auto 0;max-width:620px;color:var(--dim);font-size:14px}
+
+/* ---------- buttons under a result ---------- */
+.rowbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.ghost{
+  cursor:pointer;font:inherit;font-size:15px;color:var(--fg);
+  background:var(--muted);border:1px solid var(--line);border-radius:12px;
+  padding:12px 18px;min-height:46px;transition:border-color .2s,color .2s;
+}
+.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.ghost:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+/* ---------- side by side ---------- */
+#compare-card .combo{max-width:520px}
+#compare-card #who2{
+  width:100%;min-height:52px;padding:14px 18px;font:inherit;font-size:16.5px;
+  color:var(--fg);background:var(--muted);border:1px solid var(--line);border-radius:13px;
+}
+#compare-card #who2:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 4px rgba(90,209,160,.18)}
+table.side{width:100%;border-collapse:collapse;margin-top:22px;font-size:15px}
+table.side th,table.side td{padding:12px 8px;border-bottom:1px solid var(--muted);
+  text-align:right;font-variant-numeric:tabular-nums}
+table.side thead th{color:var(--fg);font-weight:600;font-size:15px;vertical-align:bottom;
+  border-bottom:1px solid var(--line)}
+table.side tbody th{text-align:left;color:var(--dim);font-weight:400}
+table.side tbody td{font-weight:600}
+table.side tr:last-child th,table.side tr:last-child td{border-bottom:none}
+table.side td.stale{color:var(--warn)}
+
+@media (max-width:560px){
+  table.side{font-size:13.5px}
+  table.side th,table.side td{padding:10px 5px}
+  .suggest{max-height:280px}
+}
