@@ -14,12 +14,34 @@
   $('overhead').textContent = OVERHEAD_REFUSAL;
 
   const nOrgs = DATA.organizations.length;
-  const nYears = DATA.organizations.reduce((a, o) => a + o.filings.length, 0);
+  const nYears = DATA.totalFiledYears;
   const nStates = new Set(DATA.organizations.map(o => o.state).filter(Boolean)).size;
+
+  // The figures themselves are fetched once, in the background, so that the
+  // page is usable (and searchable) before they arrive.
+  let filingsData = null, filingsPromise = null, filingsFailed = false;
+  function loadFilings() {
+    if (filingsData) return Promise.resolve(filingsData);
+    if (!filingsPromise) {
+      filingsPromise = fetch('data/filings.json')
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(j => { filingsData = j; return j; })
+        .catch(e => { filingsFailed = true; filingsPromise = null; throw e; });
+    }
+    return filingsPromise;
+  }
+  loadFilings().catch(() => {});   // start it now; nobody waits on it yet
+
+  // Make sure one charity's figures are in place before anything measures them.
+  async function ensureFilings(org) {
+    if (org.filings) return true;
+    const all = await loadFilings();
+    return !!fillFilings(org, all[String(org.ein)]);
+  }
   $('counts').textContent = nOrgs.toLocaleString() + ' charities, ' +
     nYears.toLocaleString() + ' filed years, collected ' + DATA.source.fetched + '.';
   $('holding').textContent = 'Holding ' + nOrgs.toLocaleString() +
-    ' US charities across ' + nStates + ' states.';
+    ' US charities across ' + nStates + ' states and territories.';
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP = still ? 0 : 280;
@@ -53,7 +75,7 @@
         '<li role="option" id="' + list.id + '-o' + i + '" class="sg' +
         (i === active ? ' on' : '') + '" aria-selected="' + (i === active) + '">' +
         '<b>' + esc(o.name) + '</b><span>' + esc(SHORT_STATE(o)) +
-        ' · ' + o.filings.length + ' filed years</span></li>').join('');
+        ' · ' + o.filedYears + ' filed years</span></li>').join('');
       list.hidden = !items.length;
       inp.setAttribute('aria-expanded', String(!!items.length));
       if (active >= 0) inp.setAttribute('aria-activedescendant', list.id + '-o' + active);
@@ -206,7 +228,7 @@
         '<div class="picks">' + hits.map((o, i) =>
           '<button class="pick" type="button" data-i="' + i + '">' + esc(o.name) +
           '<span>' + esc(SHORT_STATE(o)) + ' · EIN ' + o.ein +
-          ' · ' + o.filings.length + ' filed years</span></button>').join('') +
+          ' · ' + o.filedYears + ' filed years</span></button>').join('') +
         '</div></div>';
       resultEl.querySelectorAll('.pick').forEach(b => {
         b.addEventListener('click', () => show(hits[+b.dataset.i]));
@@ -235,6 +257,24 @@
     step('Opened the filings for <b>' + esc(o.name) + '</b>' +
          (o.state ? ', ' + esc(o.state) : '') + '.');
     await wait(GAP); if (!alive()) return;
+
+    let got = false;
+    try { got = await ensureFilings(o); } catch (e) { got = false; }
+    if (!alive()) return;
+    if (!got) {
+      step(filingsFailed
+        ? 'Could not fetch the figures. <b>I am not going to describe them from memory.</b>'
+        : 'I hold this charity in my index but <b>not its figures</b>.', 'stop');
+      drawStack(null);
+      refuse('Could not read the filings',
+        filingsFailed
+          ? 'The file holding the figures did not load. Rather than show you numbers ' +
+            'I cannot stand behind, I am showing you nothing. Reload and try again.'
+          : 'I know this charity exists but I do not hold its filings, so there is ' +
+            'nothing for me to report.');
+      go.disabled = false;
+      return;
+    }
 
     const m = measure(o, TODAY);
 
@@ -323,7 +363,16 @@
     compareCard.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
   }
 
-  function renderCompare(other) {
+  async function renderCompare(other) {
+    $('side').innerHTML = '<p class="note" style="margin-top:16px">Opening the filings…</p>';
+    let ok = false;
+    try { ok = await ensureFilings(other) && await ensureFilings(current); }
+    catch (e) { ok = false; }
+    if (!ok) {
+      $('side').innerHTML = '<p class="note stale" style="margin-top:16px">I could not read ' +
+        'the filings for one of these, so there is nothing to put side by side.</p>';
+      return;
+    }
     const a = measure(current, TODAY), b = measure(other, TODAY);
     if (!a.enough || !b.enough) {
       $('side').innerHTML = '<p class="note stale" style="margin-top:16px">One of these has ' +
